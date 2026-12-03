@@ -4,7 +4,9 @@ package main
 
 import (
 	"fmt"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -39,8 +41,28 @@ func onMenubarReady() {
 		menus[i] = m
 	}
 	systray.AddSeparator()
+	limitItems := map[string]*systray.MenuItem{}
+	for _, app := range []string{"Claude", "Codex"} {
+		it := systray.AddMenuItem(app+" limits — …", "")
+		it.Disable()
+		limitItems[app] = it
+	}
+	systray.AddSeparator()
 	quit := systray.AddMenuItem("Quit aiwatch", "")
 	go func() { <-quit.ClickedCh; systray.Quit() }()
+
+	var usage atomic.Value // Usage
+	usage.Store(Usage{})
+	go func() {
+		var poller usagePoller
+		for ; ; time.Sleep(usageEvery) {
+			u := poller.Get()
+			usage.Store(u)
+			for app, it := range limitItems {
+				it.SetTitle(limitsMenuText(app, u.For(app)))
+			}
+		}
+	}()
 
 	go func() {
 		for ; ; time.Sleep(refreshEvery) {
@@ -49,12 +71,27 @@ func onMenubarReady() {
 				systray.SetTitle("aiwatch !")
 				continue
 			}
-			systray.SetTitle(menubarTitle(procs))
+			title := menubarTitle(procs)
+			if lim := usageTitle(usage.Load().(Usage)); lim != "" {
+				title += " │ " + lim
+			}
+			systray.SetTitle(title)
 			for _, m := range menus {
 				m.refresh(procs)
 			}
 		}
 	}()
+}
+
+func limitsMenuText(app string, ls []Limit) string {
+	if len(ls) == 0 {
+		return app + " limits — unknown"
+	}
+	parts := make([]string, len(ls))
+	for i, l := range ls {
+		parts[i] = fmtLimit(l)
+	}
+	return app + " limits — " + strings.Join(parts, " · ")
 }
 
 func (m *appMenu) watchClicks(slot int) {

@@ -58,7 +58,13 @@ type model struct {
 	ncpu     int
 	hist     map[string][]float64 // "App/cpu" and "App/mem" samples, newest last
 	beat     bool                 // flips on every sample: the heartbeat
+	usage    Usage
+	poller   *usagePoller
 }
+
+type usageMsg Usage
+
+func (m model) doUsage() tea.Msg { return usageMsg(m.poller.Get()) }
 
 func doSample() tea.Msg {
 	p, err := Sample()
@@ -104,7 +110,7 @@ func (m model) pushHistory(procs []Proc) map[string][]float64 {
 	return next
 }
 
-func (m model) Init() tea.Cmd { return doSample }
+func (m model) Init() tea.Cmd { return tea.Batch(doSample, m.doUsage) }
 
 func (m model) selectedKey() string {
 	if m.cursor < len(m.view) {
@@ -154,6 +160,9 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m = m.rebuild(m.selectedKey())
 		}
 		return m, tea.Tick(refreshEvery, func(time.Time) tea.Msg { return doSample() })
+	case usageMsg:
+		m.usage = Usage(msg)
+		return m, tea.Tick(usageEvery, func(time.Time) tea.Msg { return m.doUsage() })
 	case killMsg:
 		m.status = fmt.Sprintf("sent %v to %d process(es)", msg.sig, msg.sent)
 		if msg.failed > 0 {
@@ -328,11 +337,31 @@ func (m model) summary() string {
 		segs = append(segs, seg{safeDiv(s.MemMB, ram), appColors[app]})
 	}
 	b.WriteString(summaryLine("TOTAL", "255", nTotal, total, false, total.CPU/allCores, safeDiv(total.MemMB, ram), "", ""))
+	b.WriteString(m.limitLines())
 	if m.ramMB > 0 {
 		b.WriteString(fmt.Sprintf("\n%-8s %s %s\n", "RAM MAP", stackedBar(segs, 60), dimSt.Render(fmt.Sprintf("%s of %s used by these apps (%.1f%%)", fmtMem(total.MemMB), fmtMem(m.ramMB), safeDiv(total.MemMB, m.ramMB)*100))))
 	}
 	b.WriteString(dimSt.Render(fmt.Sprintf("bars: CPU = share of all %d cores, MEM = share of RAM", max(m.ncpu, 1))) + "\n")
 	return b.String()
+}
+
+// limitLines shows the plan usage of each app: a bar per window, colored by how full it is.
+func (m model) limitLines() string {
+	var b strings.Builder
+	for _, app := range appNames {
+		ls := m.usage.For(app)
+		if len(ls) == 0 {
+			continue
+		}
+		b.WriteString("\n" + cell(boldSt.Foreground(appColors[app]), app, 8, false) + " limits")
+		for _, l := range ls {
+			b.WriteString("  " + level(l.Pct, 70, 90).Render(fmtLimit(l)) + " " + barCell(boldSt, l.Pct/100))
+		}
+	}
+	if b.Len() > 0 {
+		return b.String() + "\n"
+	}
+	return ""
 }
 
 // sparks returns the CPU and memory trend of one app; empty on narrow terminals.
@@ -439,7 +468,7 @@ func (m model) View() string {
 		cpuMax, memMax = max(cpuMax, r.CPU), max(memMax, r.MemMB)
 	}
 
-	rows := max(m.h-16, 5)
+	rows := max(m.h-19, 5)
 	start := max(m.cursor-rows+1, 0)
 	for i := start; i < len(m.view) && i < start+rows; i++ {
 		b.WriteString(m.renderRow(m.view[i], i == m.cursor, cpuMax, memMax) + "\n")
@@ -479,7 +508,7 @@ func main() {
 		}
 		return
 	}
-	if _, err := tea.NewProgram(model{ramMB: installedRAMMB(), ncpu: runtime.NumCPU()}, tea.WithAltScreen()).Run(); err != nil {
+	if _, err := tea.NewProgram(model{ramMB: installedRAMMB(), ncpu: runtime.NumCPU(), poller: &usagePoller{}}, tea.WithAltScreen()).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
