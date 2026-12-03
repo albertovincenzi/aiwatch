@@ -465,6 +465,20 @@ func main() {
 		fmt.Println("aiwatch", version)
 		return
 	}
+	if len(os.Args) > 1 && (os.Args[1] == "--autostart" || os.Args[1] == "--no-autostart") {
+		if err := setAutostart(os.Args[1] == "--autostart"); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "--menubar" {
+		if err := runMenubar(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if _, err := tea.NewProgram(model{ramMB: installedRAMMB(), ncpu: runtime.NumCPU()}, tea.WithAltScreen()).Run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

@@ -1,12 +1,20 @@
 version: 2
 
 builds:
-  - env: [CGO_ENABLED=0]
-    goos: [darwin, linux]
+  # The menu bar needs CGO on macOS, so the release runs on a macOS runner.
+  # clang builds both darwin architectures there.
+  - id: darwin
+    env: [CGO_ENABLED=1]
+    goos: [darwin]
     goarch: [amd64, arm64]
-    ldflags:
+    ldflags: &ldflags
       - -s -w
       - -X main.version={{.Version}}
+  - id: linux
+    env: [CGO_ENABLED=0]
+    goos: [linux]
+    goarch: [amd64, arm64]
+    ldflags: *ldflags
 
 archives:
   - formats: [tar.gz]
