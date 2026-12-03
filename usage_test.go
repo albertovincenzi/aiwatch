@@ -40,7 +40,7 @@ func TestUsageTitle(t *testing.T) {
 		Claude: []Limit{{Label: "5h", Pct: 12}, {Label: "7d", Pct: 40}},
 		Codex:  []Limit{{Label: "7d", Pct: 6}},
 	}
-	if got, want := usageTitle(u), "Cl 5h 12% 7d 40% · Co 7d 6%"; got != want {
+	if got, want := usageTitle(u), "✻ 5h 12% 7d 40% · ⌬ 7d 6%"; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 	if got := usageTitle(Usage{}); got != "" {

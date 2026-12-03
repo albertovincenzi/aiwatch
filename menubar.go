@@ -16,12 +16,15 @@ func totals(procs []Proc, app string) (cpu, mem float64, n int) {
 	return
 }
 
+// appIcons are the short marks of each app in the menu bar title.
+var appIcons = map[string]string{"Claude": "✻", "Codex": "⌬", "ChatGPT": "◐"}
+
 // menubarTitle is the text of the menu bar item: one short entry per running app.
 func menubarTitle(procs []Proc) string {
 	var parts []string
 	for _, app := range appNames {
 		if cpu, mem, n := totals(procs, app); n > 0 {
-			parts = append(parts, fmt.Sprintf("%s %.0f%% %s", app[:2], cpu, fmtMem(mem)))
+			parts = append(parts, fmt.Sprintf("%s %.0f%% %s", appIcons[app], cpu, fmtMem(mem)))
 		}
 	}
 	if len(parts) == 0 {
