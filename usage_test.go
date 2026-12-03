@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"image/png"
 	"testing"
 	"time"
 )
@@ -35,15 +37,25 @@ func TestActiveDropsExpired(t *testing.T) {
 	}
 }
 
-func TestUsageTitle(t *testing.T) {
-	u := Usage{
-		Claude: []Limit{{Label: "5h", Pct: 12}, {Label: "7d", Pct: 40}},
-		Codex:  []Limit{{Label: "7d", Pct: 6}},
+func TestPlanLabel(t *testing.T) {
+	if got := planLabel([]Limit{{Label: "5h", Pct: 12}, {Label: "7d", Pct: 40.4}}); got != "40%" {
+		t.Errorf("got %q", got)
 	}
-	if got, want := usageTitle(u), "✻ 5h 12% 7d 40% · ⌬ 7d 6%"; got != want {
-		t.Errorf("got %q, want %q", got, want)
+	if got := planLabel(nil); got != "–" {
+		t.Errorf("unknown: %q", got)
 	}
-	if got := usageTitle(Usage{}); got != "" {
-		t.Errorf("empty: %q", got)
+}
+
+func TestRenderBar(t *testing.T) {
+	data, err := renderBar(Usage{Claude: []Limit{{Label: "5h", Pct: 30}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := img.Bounds(); b.Dy() != barHeight || b.Dx() < 2*logoSize {
+		t.Errorf("unexpected size %v", b)
 	}
 }

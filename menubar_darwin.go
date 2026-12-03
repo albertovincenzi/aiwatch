@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -51,13 +50,20 @@ func onMenubarReady() {
 	quit := systray.AddMenuItem("Quit aiwatch", "")
 	go func() { <-quit.ClickedCh; systray.Quit() }()
 
-	var usage atomic.Value // Usage
-	usage.Store(Usage{})
+	setBar := func(u Usage) {
+		img, err := renderBar(u)
+		if err != nil {
+			systray.SetTitle("aiwatch !")
+			return
+		}
+		systray.SetTemplateIcon(img, img) // template: macOS tints it for light and dark bars
+	}
+	setBar(Usage{})
 	go func() {
 		var poller usagePoller
 		for ; ; time.Sleep(usageEvery) {
 			u := poller.Get()
-			usage.Store(u)
+			setBar(u)
 			for app, it := range limitItems {
 				it.SetTitle(limitsMenuText(app, u.For(app)))
 			}
@@ -68,14 +74,8 @@ func onMenubarReady() {
 		for ; ; time.Sleep(refreshEvery) {
 			procs, err := Sample()
 			if err != nil {
-				systray.SetTitle("aiwatch !")
 				continue
 			}
-			title := menubarTitle(procs)
-			if lim := usageTitle(usage.Load().(Usage)); lim != "" {
-				title += " │ " + lim
-			}
-			systray.SetTitle(title)
 			for _, m := range menus {
 				m.refresh(procs)
 			}

@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 )
@@ -221,19 +220,4 @@ func fmtLimit(l Limit) string {
 		layout = "Mon 15:04"
 	}
 	return s + " ↻ " + l.Resets.Local().Format(layout)
-}
-
-// usageTitle is the short form for the menu bar: "✻ 5h 12% 7d 40% · ⌬ 7d 6%".
-func usageTitle(u Usage) string {
-	var parts []string
-	for _, app := range appNames {
-		var ws []string
-		for _, l := range u.For(app) {
-			ws = append(ws, fmt.Sprintf("%s %.0f%%", l.Label, l.Pct))
-		}
-		if len(ws) > 0 {
-			parts = append(parts, appIcons[app]+" "+strings.Join(ws, " "))
-		}
-	}
-	return strings.Join(parts, " · ")
 }
