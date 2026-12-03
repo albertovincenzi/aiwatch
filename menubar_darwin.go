@@ -52,11 +52,12 @@ func onMenubarReady() {
 
 	setBar := func(u Usage) {
 		img, err := renderBar(u)
+		if err == nil {
+			err = setBarIcon(img)
+		}
 		if err != nil {
 			systray.SetTitle("aiwatch !")
-			return
 		}
-		systray.SetTemplateIcon(img, img) // template: macOS tints it for light and dark bars
 	}
 	setBar(Usage{})
 	go func() {
