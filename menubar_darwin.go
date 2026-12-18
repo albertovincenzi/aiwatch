@@ -50,21 +50,12 @@ func onMenubarReady() {
 	quit := systray.AddMenuItem("Quit aiwatch", "")
 	go func() { <-quit.ClickedCh; systray.Quit() }()
 
-	setBar := func(u Usage) {
-		img, err := renderBar(u)
-		if err == nil {
-			err = setBarIcon(img)
-		}
-		if err != nil {
-			systray.SetTitle("aiwatch !")
-		}
-	}
-	setBar(Usage{})
+	showBar(Usage{})
 	go func() {
 		var poller usagePoller
 		for ; ; time.Sleep(usageEvery) {
 			u := poller.Get()
-			setBar(u)
+			showBar(u)
 			for app, it := range limitItems {
 				it.SetTitle(limitsMenuText(app, u.For(app)))
 			}

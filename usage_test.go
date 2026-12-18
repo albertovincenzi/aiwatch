@@ -1,8 +1,6 @@
 package main
 
 import (
-	"bytes"
-	"image/png"
 	"testing"
 	"time"
 )
@@ -43,19 +41,5 @@ func TestPlanLabel(t *testing.T) {
 	}
 	if got := planLabel(nil); got != "–" {
 		t.Errorf("unknown: %q", got)
-	}
-}
-
-func TestRenderBar(t *testing.T) {
-	data, err := renderBar(Usage{Claude: []Limit{{Label: "5h", Pct: 30}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	img, err := png.Decode(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if b := img.Bounds(); b.Dy() != barHeight || b.Dx() < 2*logoSize {
-		t.Errorf("unexpected size %v", b)
 	}
 }

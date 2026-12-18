@@ -6,7 +6,6 @@ require (
 	fyne.io/systray v1.12.2
 	github.com/charmbracelet/bubbletea v1.3.10
 	github.com/charmbracelet/lipgloss v1.1.0
-	golang.org/x/image v0.45.0
 )
 
 require (
